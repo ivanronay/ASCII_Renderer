@@ -14,6 +14,12 @@ find_package(glad CONFIG REQUIRED)
 
 add_executable(CreateWindow
   src/createwindow.cpp
+  src/shaderstuff.cpp
+  shaders/basic.txt
+)
+
+target_include_directories(CreateWindow PRIVATE
+	${PROJECT_SOURCE_DIR}/include
 )
 
 target_link_libraries(CreateWindow PRIVATE

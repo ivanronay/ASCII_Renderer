@@ -2,10 +2,15 @@
 #include <GLFW/glfw3.h>
 
 #include <iostream>
+#include <fstream>
+#include <string>
+#include "shaderstuff.h"
 
 int main(void)
 {
     GLFWwindow* window;
+
+    read_program_from_file("../shaders/basic.txt", true);
 
     /* Initialize glfw */
     if (glfwInit() != GLFW_TRUE)
