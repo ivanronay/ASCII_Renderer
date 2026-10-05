@@ -10,14 +10,15 @@ int main(void)
 {
     GLFWwindow* window;
 
-    read_program_from_file("../shaders/basic.txt", true);
-
     /* Initialize glfw */
     if (glfwInit() != GLFW_TRUE)
         return -1;
 
     /* Create a windowed mode window and its OpenGL context */
-    window = glfwCreateWindow(1200, 800, "Hello World", NULL, NULL);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
+	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    window = glfwCreateWindow(800, 600, "Hello World", NULL, NULL);
     if (!window)
     {
         std::cerr << "Failed to initialize GLFW window" << std::endl;
@@ -37,23 +38,34 @@ int main(void)
 
     std::cout << glGetString(GL_VERSION) << std::endl;
 
+    ShaderData shaderdata = read_program_from_file("../shaders/basic.txt", true);
+    unsigned int program = create_program(shaderdata);
+    glUseProgram(program);
+
     float positions[] = {
         -0.5f,-0.5f,
          0.0f, 0.5f,
          0.5f,-0.5f
     };
 
+    unsigned int vao;
+	glGenVertexArrays(1, &vao);
+    glBindVertexArray(vao);
+
     unsigned int buffer;
     glGenBuffers(1, &buffer);
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
     glBufferData(GL_ARRAY_BUFFER, 6 * sizeof(float), positions, GL_STATIC_DRAW);
+
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
 
     /* Loop until the user closes the window */
     while (!glfwWindowShouldClose(window))
     {
         /* Render here */
         glClear(GL_COLOR_BUFFER_BIT);
-
+		glDrawArrays(GL_TRIANGLES, 0, 3);
 
         /* Swap front and back buffers */
         glfwSwapBuffers(window);
