@@ -6,6 +6,23 @@
 #include <string>
 #include "shaderstuff.h"
 
+template<typename T>
+void attrib_layout(GLuint index, GLint size, GLenum type, GLboolean normalized, std::size_t offset) {
+    glVertexAttribPointer(index, size, type, normalized,
+        sizeof(T),
+        reinterpret_cast<void*>(offset));
+    glEnableVertexAttribArray(index);
+}
+
+struct Vertex {
+    struct Position {
+        float x, y;
+    } position;
+    struct TexCoord {
+        float u, v;
+    } tex_coord;
+};
+
 int main(void)
 {
     GLFWwindow* window;
@@ -42,10 +59,10 @@ int main(void)
     unsigned int program = create_program(shaderdata);
     glUseProgram(program);
 
-    float positions[] = {
-        -0.5f,-0.5f,
-         0.0f, 0.5f,
-         0.5f,-0.5f
+    Vertex verticies[] = {
+        {-0.5f, -0.5f, 0.0f, 0.0f},
+        { 0.5f, -0.5f, 1.0f, 0.0f},
+        { 0.0f,  0.5f, 0.5f, 1.0f}
     };
 
     unsigned int vao;
@@ -55,10 +72,11 @@ int main(void)
     unsigned int buffer;
     glGenBuffers(1, &buffer);
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    glBufferData(GL_ARRAY_BUFFER, 6 * sizeof(float), positions, GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, 3 * sizeof(Vertex), verticies, GL_STATIC_DRAW);
 
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
+    attrib_layout<Vertex>(0, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
+    //glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    //glEnableVertexAttribArray(0);
 
     /* Loop until the user closes the window */
     while (!glfwWindowShouldClose(window))
