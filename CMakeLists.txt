@@ -12,18 +12,25 @@ find_package(OpenGL REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(glad CONFIG REQUIRED)
 
+include_directories(
+	${PROJECT_SOURCE_DIR}/include
+)
+
+link_libraries(
+  glad::glad
+  glfw
+  OpenGL::GL
+)
+
 add_executable(CreateWindow
   src/createwindow.cpp
   src/shaderstuff.cpp
   shaders/basic.txt
 )
 
-target_include_directories(CreateWindow PRIVATE
-	${PROJECT_SOURCE_DIR}/include
+add_executable(FunctionGraph
+  src/functiongraph.cpp
+  src/shaderstuff.cpp
+  shaders/canvas.txt
 )
 
-target_link_libraries(CreateWindow PRIVATE
-  glad::glad
-  glfw
-  OpenGL::GL
-)

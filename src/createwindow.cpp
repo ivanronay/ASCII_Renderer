@@ -1,5 +1,8 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 #include <iostream>
 #include <fstream>
@@ -15,12 +18,8 @@ void attrib_layout(GLuint index, GLint size, GLenum type, GLboolean normalized, 
 }
 
 struct Vertex {
-    struct Position {
-        float x, y;
-    } position;
-    struct TexCoord {
-        float u, v;
-    } tex_coord;
+	glm::vec2 position;
+	glm::vec2 tex_coord;
 };
 
 int main(void)
@@ -60,9 +59,9 @@ int main(void)
     glUseProgram(program);
 
     Vertex verticies[] = {
-        {-0.5f, -0.5f, 0.0f, 0.0f},
-        { 0.5f, -0.5f, 1.0f, 0.0f},
-        { 0.0f,  0.5f, 0.5f, 1.0f}
+        { {-0.5f, -0.5f}, {0.0f, 0.0f}},
+        { {0.5f, -0.5f}, {1.0f, 0.0f}},
+        { {0.0f,  0.5f}, {0.5f, 1.0f}}
     };
 
     unsigned int vao;
@@ -75,6 +74,7 @@ int main(void)
     glBufferData(GL_ARRAY_BUFFER, 3 * sizeof(Vertex), verticies, GL_STATIC_DRAW);
 
     attrib_layout<Vertex>(0, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
+    attrib_layout<Vertex>(1, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, tex_coord));
     //glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
     //glEnableVertexAttribArray(0);
 

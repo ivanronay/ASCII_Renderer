@@ -1,9 +1,46 @@
-#include <glad/glad.h>
+#include "shaderstuff.h"
 #include <fstream>
-#include <iostream>
 #include <string>
 #include <sstream>
-#include "shaderstuff.h"
+
+GLFWwindow* setup_window(int width, int height, const char* title,
+						 bool log,
+						 int opengl_version_major, int opengl_version_minor,
+						 GLFWmonitor* monitor, GLFWwindow* share) {
+	GLFWwindow* window;
+
+	/* Initialize glfw */
+	if (glfwInit() != GLFW_TRUE)
+		return nullptr;
+
+	/* Create a windowed mode window and its OpenGL context */
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, opengl_version_major);
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, opengl_version_minor);
+	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+	window = glfwCreateWindow(width, height, title, monitor, share);
+	if (!window)
+	{
+		if (log)
+			std::cerr << "Failed to initialize GLFW window" << std::endl;
+		glfwTerminate();
+		return nullptr;
+	}
+
+	/* Make the window's context current */
+	glfwMakeContextCurrent(window);
+
+	// initialize glad
+	if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+	{
+		if (log)
+			std::cerr << "Failed to initialize OpenGL context" << std::endl;
+		return nullptr;
+	}
+
+	if (log)
+		std::cout << glGetString(GL_VERSION) << std::endl;
+	return window;
+}
 
 ShaderData read_program_from_file(const std::string& source, const bool log) {
 	std::ifstream file(source);
@@ -77,4 +114,8 @@ unsigned int create_program(const ShaderData& source) {
 	glDeleteShader(fragment_shader);
 
 	return program;
+}
+
+unsigned int create_program_from_file(const std::string& source, const bool log) {
+	return create_program(read_program_from_file(source, log));
 }
