@@ -34,3 +34,8 @@ add_executable(FunctionGraph
   shaders/canvas.txt
 )
 
+add_executable(ASCIIbasic
+  src/ascii_basic.cpp
+  src/shaderstuff.cpp
+  shaders/ascii_basic.txt
+)

@@ -1,0 +1,24 @@
+#VERTEX
+#version 330 core
+const vec2 pos[4] = vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));
+const vec2 uv[4] = vec2[4](vec2(-1,-0.5),vec2(1,-0.5),vec2(-1,1),vec2(1,1));
+out vec2 UV;
+
+void main(){
+	gl_Position = vec4(pos[gl_VertexID],0,1);
+	UV = uv[gl_VertexID];
+}
+
+#FRAGMENT
+#version 330 core
+in vec2 UV;
+out vec4 col;
+
+uniform vec2 size;
+uniform vec2 gsize;
+
+void main(){
+	vec2 crds = UV * size;
+	vec2 local_UV = fract(crds / gsize);
+	col = vec4(vec3(local_UV.x+local_UV.y)/2,1);
+}
