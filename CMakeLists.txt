@@ -11,6 +11,7 @@ message(STATUS "VCPKG target triplet: ${VCPKG_TARGET_TRIPLET}")
 find_package(OpenGL REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(glad CONFIG REQUIRED)
+find_package(FreeType REQUIRED)
 
 include_directories(
 	${PROJECT_SOURCE_DIR}/include
@@ -20,6 +21,7 @@ link_libraries(
   glad::glad
   glfw
   OpenGL::GL
+  Freetype::Freetype
 )
 
 add_executable(CreateWindow
@@ -38,4 +40,5 @@ add_executable(ASCIIbasic
   src/ascii_basic.cpp
   src/shaderstuff.cpp
   shaders/ascii_basic.txt
+  fonts/cour.ttf
 )
