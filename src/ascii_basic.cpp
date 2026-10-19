@@ -39,6 +39,8 @@ int main() {
 
 	// generate texture for the character 'f'
 	FT_Set_Pixel_Sizes(face, 0, font_height);
+	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
+	FT_Set_Transform(face, &matrix, nullptr);
 	if (FT_Load_Char(face, 'f', FT_LOAD_RENDER))
 	{
 		std::cerr << "ERROR::FREETYTPE: Failed to load Glyph" << std::endl;
