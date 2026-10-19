@@ -15,17 +15,18 @@ in vec2 UV;
 out vec4 col;
 
 uniform vec2 size;
-uniform vec2 gsize;
-uniform sampler2D glyph;
+//uniform vec2 gsize;
+uniform sampler2DArray glyphs;
 
 void main(){
+	ivec3 dims = textureSize(glyphs, 0);
+	vec2 gsize = vec2(dims.xy);
+
 	vec2 crds = UV * size;
+	vec2 group_UV = floor(crds / gsize) / (size / gsize);
 	vec2 local_UV = fract(crds / gsize);
 
-	// Warning this is rescaling the font
-	vec2 padding = vec2(0.1,0.1);
-	local_UV = (local_UV - padding) / (1.0 - 2.0 * padding);
-
-	float v = texture(glyph, local_UV).r;
+	int glyphindex = int( (group_UV.x + group_UV.y) / 2 * dims.z );
+	float v = texture(glyphs, vec3(local_UV, glyphindex)).r;
 	col = vec4(1.0,1.0,1.0,v);
 }

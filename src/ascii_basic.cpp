@@ -17,16 +17,17 @@ int main() {
 
 	// useful variables
 	int width = 1500; int height = 800;
-	int font_height = 48;
+	int font_height_px = 48;
+	const char* glyphs = " .,:;+oxS#@";
 
 	// window setup
 	GLFWwindow* window = setup_window(width, height, "ASCII Basic Renderer", true);
 	if (!window) {
 		return -1;  
 	}
-	int fbwidth, fbheight;
-	glfwGetFramebufferSize(window, &fbwidth, &fbheight);
-	glViewport(0, 0, fbwidth, fbheight);
+	int frame_buffer_width, frame_buffer_height;
+	glfwGetFramebufferSize(window, &frame_buffer_width, &frame_buffer_height);
+	glViewport(0, 0, frame_buffer_width, frame_buffer_height);
 
 	// font library setup
 	FT_Library ft;
@@ -43,38 +44,65 @@ int main() {
 		return -1;
 	}
 
-	// generate texture for the character 'f'
-	FT_Set_Pixel_Sizes(face, 0, font_height);
-	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
-	FT_Set_Transform(face, &matrix, nullptr);
-	if (FT_Load_Char(face, 'F', FT_LOAD_RENDER))
-	{
-		std::cerr << "ERROR::FREETYTPE: Failed to load Glyph" << std::endl;
-		return -1;
-	}
-
+	// OpenGL state
 	glEnable(GL_CULL_FACE);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-	unsigned int texture;
-	glGenTextures(1, &texture);
-	glBindTexture(GL_TEXTURE_2D, texture);
-	glTexImage2D(GL_TEXTURE_2D,
-				 0,
-				 GL_RED,
-				 face->glyph->bitmap.width,
-				 face->glyph->bitmap.rows,
-				 0,
-				 GL_RED,
-				 GL_UNSIGNED_BYTE,
-				 face->glyph->bitmap.buffer);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-	glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, glm::value_ptr(glm::vec4(0.0f, 0.0f, 0.0f, 1.0f)));
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	// generate glyph atlas
+	FT_Set_Pixel_Sizes(face, 0, font_height_px);
+	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
+	FT_Set_Transform(face, &matrix, nullptr);
+
+	if (!FT_IS_FIXED_WIDTH(face)) {
+		std::cerr << "WARNING::FREETYPE: Font is not monospaced" << std::endl;
+	}
+	unsigned int cell_width = face->size->metrics.max_advance >> 6;
+	unsigned int cell_height = face->size->metrics.height >> 6;
+	unsigned int glyph_atlas;
+	glGenTextures(1, &glyph_atlas);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
+	glTexImage3D(GL_TEXTURE_2D_ARRAY,
+		0,
+		GL_RED,
+		cell_width,
+		cell_height,
+		strlen(glyphs),
+		0,
+		GL_RED,
+		GL_UNSIGNED_BYTE,
+		nullptr);
+	for (int i = 0; i < strlen(glyphs); i++) {
+		if (FT_Load_Char(face, glyphs[i], FT_LOAD_RENDER))
+		{
+			std::cerr << "ERROR::FREETYTPE: Failed to load Glyph" << std::endl;
+			return -1;
+		}
+		int x_offset = (cell_width - face->glyph->bitmap.width) / 2;
+		int y_offset = (cell_height - face->glyph->bitmap.rows) / 2;
+		glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
+			0,
+			x_offset,
+			y_offset,
+			i,
+			face->glyph->bitmap.width,
+			face->glyph->bitmap.rows,
+			1,
+			GL_RED,
+			GL_UNSIGNED_BYTE,
+			face->glyph->bitmap.buffer);
+	}
+
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+
+	glm::vec4 border_color(0.0f, 0.0f, 0.0f, 1.0f);
+	glTexParameterfv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BORDER_COLOR, glm::value_ptr(border_color));
+	
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
 	// set up vao
 	unsigned int vao;
@@ -83,9 +111,9 @@ int main() {
 	// set up program
 	unsigned int program = create_program_from_file("../shaders/ascii_basic.txt", false);
 	glUseProgram(program);
-	glUniform2f(glGetUniformLocation(program, "size"), fbwidth, fbheight);
-	glUniform2f(glGetUniformLocation(program, "gsize"),face->glyph->bitmap.width,face->glyph->bitmap.rows);
-	glUniform1i(glGetUniformLocation(program, "glyph"), 0);
+	glUniform2f(glGetUniformLocation(program, "size"), frame_buffer_width, frame_buffer_height);
+	//glUniform2f(glGetUniformLocation(program, "gsize"),cell_width,cell_height);
+	glUniform1i(glGetUniformLocation(program, "glyphs"), 0);
 
 	FT_Done_Face(face);
 	FT_Done_FreeType(ft);
@@ -97,7 +125,7 @@ int main() {
 		glUseProgram(program);
 		glBindVertexArray(vao);
 		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D, texture);
+		glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
 
 		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
