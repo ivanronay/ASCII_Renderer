@@ -21,6 +21,9 @@ int main() {
 	if (!window) {
 		return -1;  
 	}
+	int fbwidth, fbheight;
+	glfwGetFramebufferSize(window, &fbwidth, &fbheight);
+	glViewport(0, 0, fbwidth, fbheight);
 
 	// font library setup
 	FT_Library ft;
@@ -41,7 +44,7 @@ int main() {
 	FT_Set_Pixel_Sizes(face, 0, font_height);
 	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
 	FT_Set_Transform(face, &matrix, nullptr);
-	if (FT_Load_Char(face, 'f', FT_LOAD_RENDER))
+	if (FT_Load_Char(face, 'F', FT_LOAD_RENDER))
 	{
 		std::cerr << "ERROR::FREETYTPE: Failed to load Glyph" << std::endl;
 		return -1;
@@ -64,8 +67,9 @@ int main() {
 				 GL_RED,
 				 GL_UNSIGNED_BYTE,
 				 face->glyph->bitmap.buffer);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+	glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, glm::value_ptr(glm::vec4(0.0f, 0.0f, 0.0f, 1.0f)));
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
@@ -76,7 +80,7 @@ int main() {
 	// set up program
 	unsigned int program = create_program_from_file("../shaders/ascii_basic.txt", false);
 	glUseProgram(program);
-	glUniform2f(glGetUniformLocation(program, "size"), width, height);
+	glUniform2f(glGetUniformLocation(program, "size"), fbwidth, fbheight);
 	glUniform2f(glGetUniformLocation(program, "gsize"),face->glyph->bitmap.width,face->glyph->bitmap.rows);
 	glUniform1i(glGetUniformLocation(program, "glyph"), 0);
 

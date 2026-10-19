@@ -21,6 +21,11 @@ uniform sampler2D glyph;
 void main(){
 	vec2 crds = UV * size;
 	vec2 local_UV = fract(crds / gsize);
+
+	// Warning this is rescaling the font
+	vec2 padding = vec2(0.1,0.1);
+	local_UV = (local_UV - padding) / (1.0 - 2.0 * padding);
+
 	float v = texture(glyph, local_UV).r;
 	col = vec4(1.0,1.0,1.0,v);
 }
