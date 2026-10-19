@@ -17,6 +17,7 @@ out vec4 col;
 uniform vec2 size;
 //uniform vec2 gsize;
 uniform sampler2DArray glyphs;
+uniform sampler2D image;
 
 void main(){
 	ivec3 dims = textureSize(glyphs, 0);
@@ -26,7 +27,8 @@ void main(){
 	vec2 group_UV = floor(crds / gsize) / (size / gsize);
 	vec2 local_UV = fract(crds / gsize);
 
-	int glyphindex = int( (group_UV.x + group_UV.y) / 2 * dims.z );
+	float sample = texture(image, group_UV).r;
+	int glyphindex = int( sample * dims.z );
 	float v = texture(glyphs, vec3(local_UV, glyphindex)).r;
 	col = vec4(1.0,1.0,1.0,v);
 }

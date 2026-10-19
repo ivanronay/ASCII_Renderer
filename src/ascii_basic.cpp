@@ -17,7 +17,7 @@ int main() {
 
 	// useful variables
 	int width = 1500; int height = 800;
-	int font_height_px = 24;
+	int font_height_px = 12;
 	const char* glyphs = " .,+:;oxS@#";
 
 	// window setup
@@ -38,7 +38,7 @@ int main() {
 	}
 
 	FT_Face face;
-	if (FT_New_Face(ft, "../fonts/cour.ttf", 0, &face))
+	if (FT_New_Face(ft, "../assets/fonts/cour.ttf", 0, &face))
 	{
 		std::cerr << "ERROR::FREETYPE: Failed to load font" << std::endl;
 		return -1;
@@ -103,6 +103,23 @@ int main() {
 	
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+	// import image
+	stbi_set_flip_vertically_on_load(true);
+	int image_width, image_height, channels;
+	unsigned char* data = stbi_load("../assets/images/duck.jpg", &image_width, &image_height, &channels, 1);
+	if(!data) {
+		std::cerr << "Failed to load image" << std::endl;
+		return -1;
+	}
+	unsigned int image_texture;
+	glGenTextures(1, &image_texture);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, image_texture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, image_width, image_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	// set up vao
 	unsigned int vao;

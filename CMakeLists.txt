@@ -40,5 +40,6 @@ add_executable(ASCIIbasic
   src/ascii_basic.cpp
   src/shaderstuff.cpp
   shaders/ascii_basic.txt
-  fonts/cour.ttf
+  assets/fonts/cour.ttf
+  assets/images/duck.jpg
 )
