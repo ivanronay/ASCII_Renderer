@@ -17,8 +17,8 @@ int main() {
 
 	// useful variables
 	int width = 1500; int height = 800;
-	int font_height_px = 48;
-	const char* glyphs = " .,:;+oxS#@";
+	int font_height_px = 24;
+	const char* glyphs = " .,+:;oxS@#";
 
 	// window setup
 	GLFWwindow* window = setup_window(width, height, "ASCII Basic Renderer", true);
