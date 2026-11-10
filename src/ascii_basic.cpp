@@ -107,7 +107,7 @@ int main() {
 	// import image
 	stbi_set_flip_vertically_on_load(true);
 	int image_width, image_height, channels;
-	unsigned char* data = stbi_load("../assets/images/duck.jpg", &image_width, &image_height, &channels, 1);
+	unsigned char* data = stbi_load("../assets/images/rubiks.jpg", &image_width, &image_height, &channels, 1);
 	if(!data) {
 		std::cerr << "Failed to load image" << std::endl;
 		return -1;

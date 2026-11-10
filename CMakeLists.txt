@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(LearnOpenGL LANGUAGES CXX)
+project(ASCII_Renderer LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,22 +24,17 @@ link_libraries(
   Freetype::Freetype
 )
 
-add_executable(CreateWindow
-  src/createwindow.cpp
-  src/shaderstuff.cpp
-  shaders/basic.txt
-)
-
-add_executable(FunctionGraph
-  src/functiongraph.cpp
-  src/shaderstuff.cpp
-  shaders/canvas.txt
-)
-
-add_executable(ASCIIbasic
+add_executable(ASCII_Renderer
   src/ascii_basic.cpp
   src/shaderstuff.cpp
   shaders/ascii_basic.txt
   assets/fonts/cour.ttf
   assets/images/duck.jpg
+  assets/images/rubiks.jpg
+  assets/images/city.jpg
+)
+
+set_property(
+    DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    PROPERTY VS_STARTUP_PROJECT ASCII_Renderer
 )

@@ -1,7 +1,7 @@
 ﻿{
   "configurations": [
     {
-      "name": "LearnOpenGL",
+      "name": "ASCII_Renderer",
       "generator": "Visual Studio 17 2022 Win64",
       "configurationType": "Debug;Release",
       "inheritEnvironments": [ "msvc_x64_x64" ],
