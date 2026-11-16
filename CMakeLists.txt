@@ -13,8 +13,14 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(glad CONFIG REQUIRED)
 find_package(FreeType REQUIRED)
 
+
+file(GLOB IMGUI_SOURCES
+  ${PROJECT_SOURCE_DIR}/src/imgui/*.cpp
+)
+
 include_directories(
 	${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include/imgui
 )
 
 link_libraries(
@@ -27,6 +33,7 @@ link_libraries(
 add_executable(ASCII_Renderer
   src/ascii_basic.cpp
   src/shaderstuff.cpp
+  ${IMGUI_SOURCES}
   shaders/ascii_basic.txt
   assets/fonts/cour.ttf
   assets/images/duck.jpg

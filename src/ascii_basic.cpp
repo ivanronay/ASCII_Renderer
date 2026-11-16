@@ -11,6 +11,10 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+
 #include "shaderstuff.h"
 
 int main() {
@@ -28,6 +32,14 @@ int main() {
 	int frame_buffer_width, frame_buffer_height;
 	glfwGetFramebufferSize(window, &frame_buffer_width, &frame_buffer_height);
 	glViewport(0, 0, frame_buffer_width, frame_buffer_height);
+
+	// ImGui setup
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+	ImGuiIO& io = ImGui::GetIO();
+
+	ImGui_ImplGlfw_InitForOpenGL(window, true);
+	ImGui_ImplOpenGL3_Init();
 
 	// font library setup
 	FT_Library ft;
@@ -137,17 +149,87 @@ int main() {
 
 	// render loop
 	while (!glfwWindowShouldClose(window)) {
+		ImGui_ImplOpenGL3_NewFrame();
+		ImGui_ImplGlfw_NewFrame();
+		ImGui::NewFrame();
+
+		ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+		/*ImGui::SetNextWindowPos(viewport->WorkPos);
+		ImGui::SetNextWindowSize(viewport->WorkSize);*/
+
+		//ImGui::ShowDemoWindow();
+
+		ImGui::SetNextWindowPos(viewport->WorkPos);
+		ImGui::SetNextWindowSize(viewport->WorkSize);
+		ImGui::Begin(
+			"MainWindow",
+			nullptr,
+			ImGuiWindowFlags_MenuBar |
+			ImGuiWindowFlags_NoDecoration |
+			ImGuiWindowFlags_NoMove |
+			ImGuiWindowFlags_NoResize |
+			ImGuiWindowFlags_NoBringToFrontOnFocus |
+			ImGuiWindowFlags_NoNavFocus |
+			ImGuiWindowFlags_NoSavedSettings
+		);
+
+		// UI description
+		ImGui::BeginMenuBar();
+
+		if (ImGui::BeginMenu("File")) {
+			ImGui::MenuItem("New");
+			ImGui::MenuItem("Open");
+			ImGui::MenuItem("Save");
+			ImGui::MenuItem("Export");
+			ImGui::EndMenu();
+		}
+
+		ImGui::EndMenuBar();
+
+		ImGui::BeginTable("Layout", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable);
+		
+		ImGui::TableSetupColumn("Leftpanel", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, 300.0f);
+
+		ImGui::TableNextColumn();
+		ImGui::BeginChild("Viewport", ImVec2(0,-100), ImGuiChildFlags_ResizeY);
+		ImGui::Image((void*)(intptr_t)image_texture, ImVec2(800, 600));
+		ImGui::EndChild();
+
+		ImGui::BeginChild("Info", ImVec2(0,0), ImGuiChildFlags_FrameStyle);
+		ImGui::Text("Some infos!");
+		ImGui::EndChild();
+
+		ImGui::TableNextColumn();
+		ImGui::Text("Some controls");
+
+		ImGui::EndTable();
+
+
+		ImGui::End();
+
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-		glUseProgram(program);
-		glBindVertexArray(vao);
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
+		//glUseProgram(program);
+		//glBindVertexArray(vao);
+		//glActiveTexture(GL_TEXTURE0);
+		//glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
 
-		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		//glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+		ImGui::Render();
+		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();
 	}
+
+	ImGui_ImplOpenGL3_Shutdown();
+	ImGui_ImplGlfw_Shutdown();
+	ImGui::DestroyContext();
+
+	glfwDestroyWindow(window);
+	glfwTerminate();
 	return 0;
 };
