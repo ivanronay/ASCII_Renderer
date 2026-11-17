@@ -158,7 +158,7 @@ void inline ApplyGlobalStyle(ImGuiStyle& style) {
 	c[ImGuiCol_SeparatorActive] = Palette::Red5;
 }
 
-void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image_texture) {
+void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image) {
 	/*ImGui::SetNextWindowPos(viewport->WorkPos);
 	ImGui::SetNextWindowSize(viewport->WorkSize);*/
 
@@ -205,7 +205,7 @@ void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image_texture) {
 
 		if (ImGui::BeginChild("Viewport", ImVec2(0, -100), ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings)) {
 			
-			ImGui::Image(image_texture, ImVec2(800, 600));
+			ImGui::Image(image, ImVec2(2*643, 2*360));
 		}
 		ImGui::EndChild();
 
@@ -287,22 +287,32 @@ int main() {
 	}
 
 	// import image
-	stbi_set_flip_vertically_on_load(true);
+	stbi_set_flip_vertically_on_load(false);
 	int image_width, image_height, channels;
-	unsigned char* data = stbi_load("../assets/images/rubiks.jpg", &image_width, &image_height, &channels, 1);
+	unsigned char* data = stbi_load("../assets/images/duck.jpg", &image_width, &image_height, &channels, 1);
 	if(!data) {
 		std::cerr << "Failed to load image" << std::endl;
 		return -1;
 	}
-	unsigned int image_texture;
-	glGenTextures(1, &image_texture);
+	unsigned int input_image;
+	glGenTextures(1, &input_image);
 	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, image_texture);
+	glBindTexture(GL_TEXTURE_2D, input_image);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, image_width, image_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
 
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	stbi_image_free(data);
+
+	unsigned int rendered_image;
+	glGenTextures(1, &rendered_image);
+	glBindTexture(GL_TEXTURE_2D, rendered_image);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image_width*2, image_height*2, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+	unsigned int fbo;
+	glGenFramebuffers(1, &fbo);
+	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rendered_image,0);
 
 	// set up vao
 	unsigned int vao;
@@ -329,16 +339,19 @@ int main() {
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		DrawUI(viewport, (void*)(intptr_t)image_texture);
+		DrawUI(viewport, (void*)(intptr_t)rendered_image);
 
+		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-		//glUseProgram(program);
-		//glBindVertexArray(vao);
-		//glActiveTexture(GL_TEXTURE0);
-		//glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
+		glUseProgram(program);
+		glBindVertexArray(vao);
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, input_image);
+		glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
 
-		//glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
