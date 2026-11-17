@@ -17,10 +17,33 @@
 
 #include "shaderstuff.h"
 
+namespace Palette
+{
+	// Neutrals
+	inline constexpr ImVec4 Grey1 = ImVec4(0.055f, 0.058f, 0.065f, 1.0f); // surfaces
+	inline constexpr ImVec4 Grey2 = ImVec4(0.075f, 0.080f, 0.090f, 1.0f); // surfaces
+	inline constexpr ImVec4 Grey3 = ImVec4(0.100f, 0.105f, 0.118f, 1.0f); // surfaces
+	inline constexpr ImVec4 Grey4 = ImVec4(0.135f, 0.140f, 0.155f, 1.0f); // surfaces
+	inline constexpr ImVec4 Grey5 = ImVec4(0.180f, 0.185f, 0.205f, 1.0f); // borders
+	inline constexpr ImVec4 Grey6 = ImVec4(0.250f, 0.255f, 0.280f, 1.0f); // borders
+	inline constexpr ImVec4 Grey7 = ImVec4(0.420f, 0.430f, 0.460f, 1.0f); // text
+	inline constexpr ImVec4 Grey8 = ImVec4(0.680f, 0.690f, 0.720f, 1.0f); // text
+	inline constexpr ImVec4 Grey9 = ImVec4(0.880f, 0.885f, 0.900f, 1.0f); // text
+
+	// Reds
+	inline constexpr ImVec4 Red1 = ImVec4(0.180f, 0.075f, 0.085f, 1.0f); // subtle
+	inline constexpr ImVec4 Red2 = ImVec4(0.280f, 0.095f, 0.110f, 1.0f); // subtle
+	inline constexpr ImVec4 Red3 = ImVec4(0.420f, 0.120f, 0.145f, 1.0f); // hover, active
+	inline constexpr ImVec4 Red4 = ImVec4(0.620f, 0.180f, 0.210f, 1.0f); // hover, active
+	inline constexpr ImVec4 Red5 = ImVec4(0.780f, 0.240f, 0.275f, 1.0f); // strong accent
+	inline constexpr ImVec4 Red6 = ImVec4(0.900f, 0.340f, 0.380f, 1.0f); // strong accent
+}
+
 int main() {
 
 	// useful variables
-	int width = 1500; int height = 800;
+	int width = 1500;
+	int height = 800;
 	int font_height_px = 12;
 	const char* glyphs = " .,+:;oxS@#";
 
@@ -147,21 +170,87 @@ int main() {
 	FT_Done_Face(face);
 	FT_Done_FreeType(ft);
 
+	ImGuiViewport* viewport = ImGui::GetMainViewport();
+	ImFont* font = io.Fonts->AddFontFromFileTTF("../assets/fonts/cour.ttf");
+	ImGuiStyle& style = ImGui::GetStyle();
+	style.FontSizeBase = 21.0f;
+
+	style.WindowPadding = ImVec2(8.0f, 8.0f);
+	style.FramePadding = ImVec2(6.0f, 3.0f);
+	style.ItemSpacing = ImVec2(6.0f, 4.0f);
+	style.ItemInnerSpacing = ImVec2(4.0f, 3.0f);
+	style.CellPadding = ImVec2(5.0f, 3.0f);
+
+	style.IndentSpacing = 14.0f;
+	style.ScrollbarSize = 12.0f;
+	style.GrabMinSize = 10.0f;
+
+	style.WindowBorderSize = 0.0f;
+	style.ChildBorderSize = 0.0f;
+	style.FrameBorderSize = 1.0f;
+	style.PopupBorderSize = 1.0f;
+
+	style.WindowRounding = 0.0f;
+	style.ChildRounding = 0.0f;
+	style.FrameRounding = 2.0f;
+	style.PopupRounding = 3.0f;
+	style.ScrollbarRounding = 2.0f;
+	style.GrabRounding = 2.0f;
+
+	style.ImageBorderSize = 0.0f;
+
+	// adjust colors
+	ImVec4* c = style.Colors;
+	c[ImGuiCol_WindowBg] = Palette::Grey2;
+	c[ImGuiCol_ChildBg] = Palette::Grey2;
+	c[ImGuiCol_PopupBg] = Palette::Grey3;
+	c[ImGuiCol_MenuBarBg] = Palette::Grey4;
+	c[ImGuiCol_FrameBg] = Palette::Grey4;
+
+	c[ImGuiCol_Text] = Palette::Grey9;
+	c[ImGuiCol_TextDisabled] = Palette::Grey7;
+
+	c[ImGuiCol_Border] = Palette::Grey5;
+	c[ImGuiCol_Separator] = Palette::Grey5;
+
+	c[ImGuiCol_Button] = Palette::Grey5;
+	c[ImGuiCol_ButtonHovered] = Palette::Red3;
+	c[ImGuiCol_ButtonActive] = Palette::Red4;
+
+	c[ImGuiCol_Header] = Palette::Red1;
+	c[ImGuiCol_HeaderHovered] = Palette::Red3;
+	c[ImGuiCol_HeaderActive] = Palette::Red4;
+
+	c[ImGuiCol_ScrollbarBg] = Palette::Grey2;
+	c[ImGuiCol_ScrollbarGrab] = Palette::Grey3;
+	c[ImGuiCol_ScrollbarGrabHovered] = Palette::Grey4;
+	c[ImGuiCol_ScrollbarGrabActive] = Palette::Red2;
+
+	c[ImGuiCol_CheckMark] = Palette::Red5;
+	c[ImGuiCol_SliderGrab] = Palette::Red4;
+	c[ImGuiCol_SliderGrabActive] = Palette::Red5;
+
+	c[ImGuiCol_TableBorderLight] = Palette::Grey5;
+	c[ImGuiCol_TableBorderStrong] = Palette::Grey6;
+	c[ImGuiCol_SeparatorHovered] = Palette::Red4;
+	c[ImGuiCol_SeparatorActive] = Palette::Red5;
+
 	// render loop
 	while (!glfwWindowShouldClose(window)) {
 		ImGui_ImplOpenGL3_NewFrame();
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		ImGuiViewport* viewport = ImGui::GetMainViewport();
 
 		/*ImGui::SetNextWindowPos(viewport->WorkPos);
 		ImGui::SetNextWindowSize(viewport->WorkSize);*/
 
-		//ImGui::ShowDemoWindow();
+		/*ImGui::ShowDemoWindow();*/
 
 		ImGui::SetNextWindowPos(viewport->WorkPos);
 		ImGui::SetNextWindowSize(viewport->WorkSize);
+
+		ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, 10.0f);
 		ImGui::Begin(
 			"MainWindow",
 			nullptr,
@@ -186,28 +275,34 @@ int main() {
 		}
 
 		ImGui::EndMenuBar();
+		ImGui::PopStyleVar();
 
-		ImGui::BeginTable("Layout", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable);
+		ImGui::BeginTable("Layout", 2, ImGuiTableFlags_Resizable);
 		
 		ImGui::TableSetupColumn("Leftpanel", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, 300.0f);
 
 		ImGui::TableNextColumn();
-		ImGui::BeginChild("Viewport", ImVec2(0,-100), ImGuiChildFlags_ResizeY);
+		ImGui::BeginChild("Viewport", ImVec2(0,-100), ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings);
 		ImGui::Image((void*)(intptr_t)image_texture, ImVec2(800, 600));
 		ImGui::EndChild();
 
+		ImGui::Separator();
 		ImGui::BeginChild("Info", ImVec2(0,0), ImGuiChildFlags_FrameStyle);
 		ImGui::Text("Some infos!");
 		ImGui::EndChild();
 
 		ImGui::TableNextColumn();
+		ImGui::BeginChild("Controls", ImVec2(0,0), ImGuiChildFlags_FrameStyle);
 		ImGui::Text("Some controls");
+		ImGui::Button("Click me");
+		ImGui::EndChild();
 
 		ImGui::EndTable();
 
 
 		ImGui::End();
+		
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 

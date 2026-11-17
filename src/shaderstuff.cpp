@@ -17,6 +17,8 @@ GLFWwindow* setup_window(int width, int height, const char* title,
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, opengl_version_major);
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, opengl_version_minor);
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+	//glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
+
 	window = glfwCreateWindow(width, height, title, monitor, share);
 	if (!window)
 	{
@@ -25,6 +27,15 @@ GLFWwindow* setup_window(int width, int height, const char* title,
 		glfwTerminate();
 		return nullptr;
 	}
+
+	// minimum sizes
+	glfwSetWindowSizeLimits(
+		window,
+		300,
+		200,
+		GLFW_DONT_CARE,
+		GLFW_DONT_CARE
+	);
 
 	/* Make the window's context current */
 	glfwMakeContextCurrent(window);
