@@ -39,63 +39,13 @@ namespace Palette
 	inline constexpr ImVec4 Red6 = ImVec4(0.900f, 0.340f, 0.380f, 1.0f); // strong accent
 }
 
-int main() {
-
-	// useful variables
-	int width = 1500;
-	int height = 800;
-	int font_height_px = 12;
-	const char* glyphs = " .,+:;oxS@#";
-
-	// window setup
-	GLFWwindow* window = setup_window(width, height, "ASCII Basic Renderer", true);
-	if (!window) {
-		return -1;  
-	}
-	int frame_buffer_width, frame_buffer_height;
-	glfwGetFramebufferSize(window, &frame_buffer_width, &frame_buffer_height);
-	glViewport(0, 0, frame_buffer_width, frame_buffer_height);
-
-	// ImGui setup
-	IMGUI_CHECKVERSION();
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO();
-
-	ImGui_ImplGlfw_InitForOpenGL(window, true);
-	ImGui_ImplOpenGL3_Init();
-
-	// font library setup
-	FT_Library ft;
-	if (FT_Init_FreeType(&ft))
-	{
-		std::cerr << "ERROR::FREETYPE: Could not init FreeType Library" << std::endl;
-		return -1;
-	}
-
-	FT_Face face;
-	if (FT_New_Face(ft, "../assets/fonts/cour.ttf", 0, &face))
-	{
-		std::cerr << "ERROR::FREETYPE: Failed to load font" << std::endl;
-		return -1;
-	}
-
-	// OpenGL state
-	glEnable(GL_CULL_FACE);
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
-	// generate glyph atlas
-	FT_Set_Pixel_Sizes(face, 0, font_height_px);
-	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
-	FT_Set_Transform(face, &matrix, nullptr);
+bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, const char* glyphs) {
 
 	if (!FT_IS_FIXED_WIDTH(face)) {
 		std::cerr << "WARNING::FREETYPE: Font is not monospaced" << std::endl;
 	}
 	unsigned int cell_width = face->size->metrics.max_advance >> 6;
 	unsigned int cell_height = face->size->metrics.height >> 6;
-	unsigned int glyph_atlas;
 	glGenTextures(1, &glyph_atlas);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
@@ -109,25 +59,28 @@ int main() {
 		GL_RED,
 		GL_UNSIGNED_BYTE,
 		nullptr);
-	for (int i = 0; i < strlen(glyphs); i++) {
+
+	auto glyph_length = strlen(glyphs);
+	for (int i = 0; i < glyph_length; i++) {
 		if (FT_Load_Char(face, glyphs[i], FT_LOAD_RENDER))
 		{
 			std::cerr << "ERROR::FREETYTPE: Failed to load Glyph" << std::endl;
-			return -1;
+			return false;
 		}
-		int x_offset = (cell_width - face->glyph->bitmap.width) / 2;
-		int y_offset = (cell_height - face->glyph->bitmap.rows) / 2;
+		auto bitmap = face->glyph->bitmap;
+		int x_offset = (cell_width - bitmap.width) / 2;
+		int y_offset = (cell_height - bitmap.rows) / 2;
 		glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
 			0,
 			x_offset,
 			y_offset,
 			i,
-			face->glyph->bitmap.width,
-			face->glyph->bitmap.rows,
+			bitmap.width,
+			bitmap.rows,
 			1,
 			GL_RED,
 			GL_UNSIGNED_BYTE,
-			face->glyph->bitmap.buffer);
+			bitmap.buffer);
 	}
 
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -135,44 +88,13 @@ int main() {
 
 	glm::vec4 border_color(0.0f, 0.0f, 0.0f, 1.0f);
 	glTexParameterfv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BORDER_COLOR, glm::value_ptr(border_color));
-	
+
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	return true;
+}
 
-	// import image
-	stbi_set_flip_vertically_on_load(true);
-	int image_width, image_height, channels;
-	unsigned char* data = stbi_load("../assets/images/rubiks.jpg", &image_width, &image_height, &channels, 1);
-	if(!data) {
-		std::cerr << "Failed to load image" << std::endl;
-		return -1;
-	}
-	unsigned int image_texture;
-	glGenTextures(1, &image_texture);
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, image_texture);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, image_width, image_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
-
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-	// set up vao
-	unsigned int vao;
-	glGenVertexArrays(1, &vao);
-
-	// set up program
-	unsigned int program = create_program_from_file("../shaders/ascii_basic.txt", false);
-	glUseProgram(program);
-	glUniform2f(glGetUniformLocation(program, "size"), frame_buffer_width, frame_buffer_height);
-	//glUniform2f(glGetUniformLocation(program, "gsize"),cell_width,cell_height);
-	glUniform1i(glGetUniformLocation(program, "glyphs"), 0);
-
-	FT_Done_Face(face);
-	FT_Done_FreeType(ft);
-
-	ImGuiViewport* viewport = ImGui::GetMainViewport();
-	ImFont* font = io.Fonts->AddFontFromFileTTF("../assets/fonts/cour.ttf");
-	ImGuiStyle& style = ImGui::GetStyle();
+void inline ApplyGlobalStyle(ImGuiStyle& style) {
 	style.FontSizeBase = 21.0f;
 
 	style.WindowPadding = ImVec2(8.0f, 8.0f);
@@ -234,37 +156,34 @@ int main() {
 	c[ImGuiCol_TableBorderStrong] = Palette::Grey6;
 	c[ImGuiCol_SeparatorHovered] = Palette::Red4;
 	c[ImGuiCol_SeparatorActive] = Palette::Red5;
+}
 
-	// render loop
-	while (!glfwWindowShouldClose(window)) {
-		ImGui_ImplOpenGL3_NewFrame();
-		ImGui_ImplGlfw_NewFrame();
-		ImGui::NewFrame();
+void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image_texture) {
+	/*ImGui::SetNextWindowPos(viewport->WorkPos);
+	ImGui::SetNextWindowSize(viewport->WorkSize);*/
 
+	/*ImGui::ShowDemoWindow();*/
 
-		/*ImGui::SetNextWindowPos(viewport->WorkPos);
-		ImGui::SetNextWindowSize(viewport->WorkSize);*/
+	ImGui::SetNextWindowPos(viewport->WorkPos);
+	ImGui::SetNextWindowSize(viewport->WorkSize);
 
-		/*ImGui::ShowDemoWindow();*/
+	ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, 10.0f);
+	if (!ImGui::Begin("MainWindow", nullptr,
+		ImGuiWindowFlags_MenuBar |
+		ImGuiWindowFlags_NoDecoration |
+		ImGuiWindowFlags_NoMove |
+		ImGuiWindowFlags_NoResize |
+		ImGuiWindowFlags_NoBringToFrontOnFocus |
+		ImGuiWindowFlags_NoNavFocus |
+		ImGuiWindowFlags_NoSavedSettings
+	)) {
+		ImGui::End();
+		ImGui::PopStyleVar();
+		return;
+	}
 
-		ImGui::SetNextWindowPos(viewport->WorkPos);
-		ImGui::SetNextWindowSize(viewport->WorkSize);
-
-		ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, 10.0f);
-		ImGui::Begin(
-			"MainWindow",
-			nullptr,
-			ImGuiWindowFlags_MenuBar |
-			ImGuiWindowFlags_NoDecoration |
-			ImGuiWindowFlags_NoMove |
-			ImGuiWindowFlags_NoResize |
-			ImGuiWindowFlags_NoBringToFrontOnFocus |
-			ImGuiWindowFlags_NoNavFocus |
-			ImGuiWindowFlags_NoSavedSettings
-		);
-
-		// UI description
-		ImGui::BeginMenuBar();
+	// UI description
+	if (ImGui::BeginMenuBar()) {
 
 		if (ImGui::BeginMenu("File")) {
 			ImGui::MenuItem("New");
@@ -273,36 +192,144 @@ int main() {
 			ImGui::MenuItem("Export");
 			ImGui::EndMenu();
 		}
-
 		ImGui::EndMenuBar();
-		ImGui::PopStyleVar();
+	}
 
-		ImGui::BeginTable("Layout", 2, ImGuiTableFlags_Resizable);
-		
+	ImGui::PopStyleVar();
+
+	if (ImGui::BeginTable("Layout", 2, ImGuiTableFlags_Resizable)) {
+
 		ImGui::TableSetupColumn("Leftpanel", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn("Controls", ImGuiTableColumnFlags_WidthFixed, 300.0f);
-
 		ImGui::TableNextColumn();
-		ImGui::BeginChild("Viewport", ImVec2(0,-100), ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings);
-		ImGui::Image((void*)(intptr_t)image_texture, ImVec2(800, 600));
+
+		if (ImGui::BeginChild("Viewport", ImVec2(0, -100), ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings)) {
+			
+			ImGui::Image(image_texture, ImVec2(800, 600));
+		}
 		ImGui::EndChild();
 
 		ImGui::Separator();
-		ImGui::BeginChild("Info", ImVec2(0,0), ImGuiChildFlags_FrameStyle);
-		ImGui::Text("Some infos!");
+		if (ImGui::BeginChild("Info", ImVec2(0, 0), ImGuiChildFlags_FrameStyle)) {
+
+			ImGui::Text("Some infos!");
+		}
 		ImGui::EndChild();
 
 		ImGui::TableNextColumn();
-		ImGui::BeginChild("Controls", ImVec2(0,0), ImGuiChildFlags_FrameStyle);
-		ImGui::Text("Some controls");
-		ImGui::Button("Click me");
+		if (ImGui::BeginChild("Controls", ImVec2(0, 0), ImGuiChildFlags_FrameStyle)) {
+
+			ImGui::Text("Some controls");
+			ImGui::Button("Click me");
+		}
 		ImGui::EndChild();
 
 		ImGui::EndTable();
+	}
 
+	ImGui::End();
+}
 
-		ImGui::End();
-		
+int main() {
+
+	// useful variables
+	int width = 1500;
+	int height = 800;
+	int font_height_px = 12;
+	const char* glyphs = " .,+:;oxS@#";
+
+	// window setup
+	GLFWwindow* window = setup_window(width, height, "ASCII Basic Renderer", true);
+	if (!window) {
+		return -1;  
+	}
+	int frame_buffer_width, frame_buffer_height;
+	glfwGetFramebufferSize(window, &frame_buffer_width, &frame_buffer_height);
+	glViewport(0, 0, frame_buffer_width, frame_buffer_height);
+
+	// OpenGL state
+	glEnable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+	// ImGui setup
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+	ImGuiIO& io = ImGui::GetIO();
+
+	ImGui_ImplGlfw_InitForOpenGL(window, true);
+	ImGui_ImplOpenGL3_Init();
+
+	// font library setup
+	FT_Library ft;
+	if (FT_Init_FreeType(&ft))
+	{
+		std::cerr << "ERROR::FREETYPE: Could not init FreeType Library" << std::endl;
+		return -1;
+	}
+
+	FT_Face face;
+	if (FT_New_Face(ft, "../assets/fonts/cour.ttf", 0, &face))
+	{
+		std::cerr << "ERROR::FREETYPE: Failed to load font" << std::endl;
+		return -1;
+	}
+
+	// generate glyph atlas
+	FT_Set_Pixel_Sizes(face, 0, font_height_px);
+	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
+	FT_Set_Transform(face, &matrix, nullptr);
+
+	unsigned int glyph_atlas;
+	if (!generate_glyph_atlas(glyph_atlas, face, glyphs)) {
+		return -1;
+	}
+
+	// import image
+	stbi_set_flip_vertically_on_load(true);
+	int image_width, image_height, channels;
+	unsigned char* data = stbi_load("../assets/images/rubiks.jpg", &image_width, &image_height, &channels, 1);
+	if(!data) {
+		std::cerr << "Failed to load image" << std::endl;
+		return -1;
+	}
+	unsigned int image_texture;
+	glGenTextures(1, &image_texture);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, image_texture);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, image_width, image_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	stbi_image_free(data);
+
+	// set up vao
+	unsigned int vao;
+	glGenVertexArrays(1, &vao);
+
+	// set up program
+	unsigned int program = create_program_from_file("../shaders/ascii_basic.txt", false);
+	glUseProgram(program);
+	glUniform2f(glGetUniformLocation(program, "size"), frame_buffer_width, frame_buffer_height);
+	//glUniform2f(glGetUniformLocation(program, "gsize"),cell_width,cell_height);
+	glUniform1i(glGetUniformLocation(program, "glyphs"), 0);
+
+	FT_Done_Face(face);
+	FT_Done_FreeType(ft);
+
+	ImGuiViewport* viewport = ImGui::GetMainViewport();
+	ImFont* font = io.Fonts->AddFontFromFileTTF("../assets/fonts/cour.ttf");
+	ImGuiStyle& style = ImGui::GetStyle();
+	ApplyGlobalStyle(style);
+
+	// render loop
+	while (!glfwWindowShouldClose(window)) {
+		ImGui_ImplOpenGL3_NewFrame();
+		ImGui_ImplGlfw_NewFrame();
+		ImGui::NewFrame();
+
+		DrawUI(viewport, (void*)(intptr_t)image_texture);
 
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
