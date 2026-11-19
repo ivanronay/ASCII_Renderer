@@ -17,6 +17,8 @@
 
 #include "shaderstuff.h"
 
+#define IM_CLAMP(V, MN, MX)     ((V) < (MN) ? (MN) : (V) > (MX) ? (MX) : (V))
+
 namespace Palette
 {
 	// Neutrals
@@ -158,7 +160,60 @@ void inline ApplyGlobalStyle(ImGuiStyle& style) {
 	c[ImGuiCol_SeparatorActive] = Palette::Red5;
 }
 
-void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image) {
+struct InspectorData {
+	ImU32   ImageBgColor = ImGui::ColorConvertFloat4ToU32(Palette::Grey1);
+	bool    ViewReset = true;
+	ImVec2  ViewOffset; // in image space
+	float   Zoom = 10.0f;
+	float   ZoomMin = 1.0f;
+	float   ZoomMax = 10000.0f;
+};
+
+void InspectorWidget(InspectorData& data, const char* label, ImVec2 widget_size, ImTextureRef buffer, ImVec2 canvas_size) {
+	ImGuiIO& io = ImGui::GetIO();
+	ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+	ImDrawList* draw_list = ImGui::GetWindowDrawList();
+	IM_ASSERT(widget_size.x >= 0.0f && widget_size.y >= 0.0f);
+
+	// Layout canvas
+	ImGui::InvisibleButton(label, widget_size);
+	ImVec2 inspector_min = ImGui::GetItemRectMin();
+	ImVec2 inspector_max = ImGui::GetItemRectMax();
+
+	if (data.ViewReset)
+		data.ViewOffset = ImVec2((widget_size.x * 0.5f / data.Zoom) - 0.5f, (widget_size.y * 0.5f / data.Zoom) - 0.5f); // Add half a pixel padding
+	data.ViewReset = false;
+
+	// Handle inputs
+	if (ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY))
+		if (io.MouseWheel != 0.0f)
+			data.Zoom = IM_CLAMP(data.Zoom * (1.0f + io.MouseWheel * 0.10f), data.ZoomMin, data.ZoomMax);
+	float zoom = data.Zoom; // (float)(int)ViewZoom;
+	if (ImGui::IsItemActive() && ImGui::IsMouseDragging(0))
+	{
+		data.ViewOffset.x -= io.MouseDelta.x / zoom;
+		data.ViewOffset.y -= io.MouseDelta.y / zoom;
+	}
+
+	// Display buffer
+	ImVec2 buffer_min, buffer_max;
+	buffer_min.x = (float)(int)((inspector_min.x - (data.ViewOffset.x * zoom)) + (widget_size.x * 0.5f));
+	buffer_min.y = (float)(int)((inspector_min.y - (data.ViewOffset.y * zoom)) + (widget_size.y * 0.5f));
+	buffer_max.x = (float)(int)(buffer_min.x + canvas_size.x * zoom);
+	buffer_max.y = (float)(int)(buffer_min.y + canvas_size.y * zoom);
+	draw_list->AddRect(ImVec2(inspector_min.x - 1.0f, inspector_min.y - 1.0f), ImVec2(inspector_max.x + 1.0f, inspector_max.y + 1.0f), IM_COL32(255, 0, 0, 255));
+	draw_list->PushClipRect(inspector_min, inspector_max, true);
+	draw_list->AddRectFilled(buffer_min, buffer_max, data.ImageBgColor);
+	if (platform_io.DrawCallback_SetSamplerNearest != NULL)
+		draw_list->AddCallback(platform_io.DrawCallback_SetSamplerNearest);
+	draw_list->AddImage(buffer, buffer_min, buffer_max);
+	if (platform_io.DrawCallback_SetSamplerLinear != NULL)
+		draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear);
+
+	draw_list->PopClipRect();
+}
+
+void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image, InspectorData& inspector_data) {
 	/*ImGui::SetNextWindowPos(viewport->WorkPos);
 	ImGui::SetNextWindowSize(viewport->WorkSize);*/
 
@@ -205,7 +260,8 @@ void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image) {
 
 		if (ImGui::BeginChild("Viewport", ImVec2(0, -100), ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings)) {
 			
-			ImGui::Image(image, ImVec2(2*643, 2*360));
+			//ImGui::Image(image, ImVec2(2*643, 2*360));
+			InspectorWidget(inspector_data,"##Inspector",ImVec2(0,0), image, ImVec2(643,360));
 		}
 		ImGui::EndChild();
 
@@ -235,7 +291,7 @@ int main() {
 	// useful variables
 	int width = 1500;
 	int height = 800;
-	int font_height_px = 12;
+	int font_height_px = 18;
 	const char* glyphs = " .,+:;oxS@#";
 
 	// window setup
@@ -331,6 +387,7 @@ int main() {
 	ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImFont* font = io.Fonts->AddFontFromFileTTF("../assets/fonts/cour.ttf");
 	ImGuiStyle& style = ImGui::GetStyle();
+	InspectorData inspector_data;
 	ApplyGlobalStyle(style);
 
 	// render loop
@@ -339,7 +396,7 @@ int main() {
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		DrawUI(viewport, (void*)(intptr_t)rendered_image);
+		DrawUI(viewport, (void*)(intptr_t)rendered_image, inspector_data);
 
 		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
