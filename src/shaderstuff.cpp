@@ -3,6 +3,17 @@
 #include <string>
 #include <sstream>
 
+void APIENTRY glDebugCallback(GLenum source,
+	GLenum type,
+	unsigned int id,
+	GLenum severity,
+	GLsizei length,
+	const char* message,
+	const void* userParam) {
+
+	std::cerr << "\nOpenGL error(" << id << "):" << message << std::endl;
+}
+
 GLFWwindow* setup_window(int width, int height, const char* title,
 						 bool log,
 						 int opengl_version_major, int opengl_version_minor,
@@ -17,8 +28,10 @@ GLFWwindow* setup_window(int width, int height, const char* title,
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, opengl_version_major);
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, opengl_version_minor);
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#ifdef _DEBUG
+	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, true);
+#endif
 	//glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
-
 	window = glfwCreateWindow(width, height, title, monitor, share);
 	if (!window)
 	{
@@ -48,8 +61,18 @@ GLFWwindow* setup_window(int width, int height, const char* title,
 		return nullptr;
 	}
 
+	// Debug context init
+	int flags;
+	glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
+	if (flags & GL_CONTEXT_FLAG_DEBUG_BIT) {
+		std::cout << "OpenGL debugging set up\n";
+		glEnable(GL_DEBUG_OUTPUT);
+		glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+		glDebugMessageCallback(glDebugCallback, nullptr);
+	}
+
 	if (log)
-		std::cout << glGetString(GL_VERSION) << std::endl;
+		std::cout << "OpenGL version: " << glGetString(GL_VERSION) << std::endl;
 	return window;
 }
 
