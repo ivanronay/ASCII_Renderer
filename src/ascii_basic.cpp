@@ -388,8 +388,7 @@ int main() {
 	// set up program
 	unsigned int program = create_program_from_file("../shaders/ascii_basic.txt", false);
 	glUseProgram(program);
-	glUniform2f(glGetUniformLocation(program, "size"), input_width, input_height);
-	glUniform2f(glGetUniformLocation(program, "gsize"), group_width, group_height);
+	glUniform2i(glGetUniformLocation(program, "n_cells"), n_cells_x, n_cells_y);
 	glUniform1i(glGetUniformLocation(program, "glyphs"), 0);
 
 	FT_Done_Face(face);

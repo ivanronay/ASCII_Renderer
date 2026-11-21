@@ -14,21 +14,21 @@ void main(){
 in vec2 UV;
 out vec4 col;
 
-uniform vec2 size; // output
-uniform vec2 gsize;
-uniform sampler2DArray glyphs;
-uniform sampler2D image;
+uniform ivec2 n_cells;
+uniform sampler2D input_image;
+uniform sampler2DArray glyph_atlas;
 
 void main(){
-	ivec3 dims = textureSize(glyphs, 0);
+	ivec3 atlas_dims = textureSize(glyph_atlas, 0);
+	ivec2 glyph_size = ivec2(atlas_dims.xy);
 
-	vec2 crds = UV * size;
-	vec2 group_UV = floor(crds / gsize) / (size / gsize);
-	vec2 local_UV = fract(crds / gsize);
+	ivec2 crds = ivec2(gl_FragCoord.xy);
+	vec2 cell_UV = (crds / glyph_size) / vec2(n_cells);
+	ivec2 local = crds % glyph_size;
 
-	float sample = texture(image, group_UV).r;
-	int glyphindex = min(int( sample * dims.z ),dims.z-1);
-	float v = texture(glyphs, vec3(local_UV, glyphindex)).r;
-	//v = (local_UV.x + local_UV.y)/2;
+	float sample = texture(input_image, cell_UV).r;
+	int glyphindex = min(int( sample * atlas_dims.z ), atlas_dims.z - 1);
+	float v = texelFetch(glyph_atlas, ivec3(local, glyphindex),0).r;
+	//v = (cell_UV.x + cell_UV.y)/2;
 	col = vec4(v,v,v,1.0);
 }
