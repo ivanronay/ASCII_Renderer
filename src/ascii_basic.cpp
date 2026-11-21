@@ -41,26 +41,27 @@ namespace Palette
 	inline constexpr ImVec4 Red6 = ImVec4(0.900f, 0.340f, 0.380f, 1.0f); // strong accent
 }
 
-bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, const char* glyphs) {
+bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, const char* glyphs, unsigned int& text_width, unsigned int& text_height) {
 
 	if (!FT_IS_FIXED_WIDTH(face)) {
 		std::cerr << "WARNING::FREETYPE: Font is not monospaced" << std::endl;
 	}
-	unsigned int cell_width = face->size->metrics.max_advance >> 6;
-	unsigned int cell_height = face->size->metrics.height >> 6;
+	text_width = face->size->metrics.max_advance >> 6;
+	text_height = face->size->metrics.height >> 6;
 	glGenTextures(1, &glyph_atlas);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
+	std::vector<unsigned char> empty(text_width * text_height * strlen(glyphs), 0);
 	glTexImage3D(GL_TEXTURE_2D_ARRAY,
 		0,
 		GL_RED,
-		cell_width,
-		cell_height,
+		text_width,
+		text_height,
 		strlen(glyphs),
 		0,
 		GL_RED,
 		GL_UNSIGNED_BYTE,
-		nullptr);
+		empty.data());
 
 	auto glyph_length = strlen(glyphs);
 	for (int i = 0; i < glyph_length; i++) {
@@ -70,8 +71,8 @@ bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, c
 			return false;
 		}
 		auto bitmap = face->glyph->bitmap;
-		int x_offset = (cell_width - bitmap.width) / 2;
-		int y_offset = (cell_height - bitmap.rows) / 2;
+		int x_offset = (text_width - bitmap.width) / 2;
+		int y_offset = (text_height - bitmap.rows) / 2;
 		glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
 			0,
 			x_offset,
@@ -164,9 +165,9 @@ struct InspectorData {
 	ImU32   ImageBgColor = ImGui::ColorConvertFloat4ToU32(Palette::Grey1);
 	bool    ViewReset = true;
 	ImVec2  ViewOffset; // in image space
-	float   Zoom = 10.0f;
-	float   ZoomMin = 1.0f;
-	float   ZoomMax = 10000.0f;
+	float   Zoom = 1.0f;
+	float   ZoomMin = 0.1f;
+	float   ZoomMax = 1000.0f;
 };
 
 void InspectorWidget(InspectorData& data, const char* label, ImVec2 widget_size, ImTextureRef buffer, ImVec2 canvas_size) {
@@ -213,7 +214,7 @@ void InspectorWidget(InspectorData& data, const char* label, ImVec2 widget_size,
 	draw_list->PopClipRect();
 }
 
-void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image, InspectorData& inspector_data) {
+void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image, InspectorData& inspector_data, ImVec2 canvas_size) {
 	/*ImGui::SetNextWindowPos(viewport->WorkPos);
 	ImGui::SetNextWindowSize(viewport->WorkSize);*/
 
@@ -261,7 +262,7 @@ void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image, InspectorData& i
 		if (ImGui::BeginChild("Viewport", ImVec2(0, -100), ImGuiChildFlags_ResizeY, ImGuiWindowFlags_NoSavedSettings)) {
 			
 			//ImGui::Image(image, ImVec2(2*643, 2*360));
-			InspectorWidget(inspector_data,"##Inspector",ImVec2(0,0), image, ImVec2(643,360));
+			InspectorWidget(inspector_data,"##Inspector",ImVec2(0,0), image, canvas_size);
 		}
 		ImGui::EndChild();
 
@@ -289,19 +290,16 @@ void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image, InspectorData& i
 int main() {
 
 	// useful variables
-	int width = 1500;
-	int height = 800;
+	int window_width = 1500;
+	int window_height = 800;
 	int font_height_px = 18;
 	const char* glyphs = " .,+:;oxS@#";
 
 	// window setup
-	GLFWwindow* window = setup_window(width, height, "ASCII Basic Renderer", true);
+	GLFWwindow* window = setup_window(window_width, window_height, "ASCII Basic Renderer", true);
 	if (!window) {
 		return -1;  
 	}
-	int frame_buffer_width, frame_buffer_height;
-	glfwGetFramebufferSize(window, &frame_buffer_width, &frame_buffer_height);
-	glViewport(0, 0, frame_buffer_width, frame_buffer_height);
 
 	// OpenGL state
 	glEnable(GL_CULL_FACE);
@@ -338,37 +336,50 @@ int main() {
 	FT_Set_Transform(face, &matrix, nullptr);
 
 	unsigned int glyph_atlas;
-	if (!generate_glyph_atlas(glyph_atlas, face, glyphs)) {
+	unsigned int text_width;
+	unsigned int text_height;
+	if (!generate_glyph_atlas(glyph_atlas, face, glyphs,text_width, text_height)) {
 		return -1;
 	}
 
 	// import image
 	stbi_set_flip_vertically_on_load(false);
-	int image_width, image_height, channels;
-	unsigned char* data = stbi_load("../assets/images/duck.jpg", &image_width, &image_height, &channels, 1);
+	int input_width, input_height, channels;
+	unsigned char* data = stbi_load("../assets/images/duck.jpg", &input_width, &input_height, &channels, 1);
 	if(!data) {
 		std::cerr << "Failed to load image" << std::endl;
 		return -1;
 	}
+	//std::vector<unsigned char> empty(input_width * input_height,250);
 	unsigned int input_image;
 	glGenTextures(1, &input_image);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, input_image);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, image_width, image_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, input_width, input_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
 
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	stbi_image_free(data);
 
-	unsigned int rendered_image;
-	glGenTextures(1, &rendered_image);
-	glBindTexture(GL_TEXTURE_2D, rendered_image);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image_width*2, image_height*2, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	unsigned int n_cells_x = 100;
+	float group_width = input_width / n_cells_x;
+	float group_height = group_width * ((float)text_height / text_width);
+	unsigned int n_cells_y = input_height / group_height;
+	unsigned int output_width = n_cells_x * text_width;
+	unsigned int output_height = n_cells_y * text_height;
+	glViewport(0, 0, output_width, output_height);
+
+	unsigned int output_image;
+	glGenTextures(1, &output_image);
+	glBindTexture(GL_TEXTURE_2D, output_image);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, output_width, output_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	unsigned int fbo;
 	glGenFramebuffers(1, &fbo);
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rendered_image,0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, output_image,0);
 
 	// set up vao
 	unsigned int vao;
@@ -377,8 +388,8 @@ int main() {
 	// set up program
 	unsigned int program = create_program_from_file("../shaders/ascii_basic.txt", false);
 	glUseProgram(program);
-	glUniform2f(glGetUniformLocation(program, "size"), frame_buffer_width, frame_buffer_height);
-	//glUniform2f(glGetUniformLocation(program, "gsize"),cell_width,cell_height);
+	glUniform2f(glGetUniformLocation(program, "size"), input_width, input_height);
+	glUniform2f(glGetUniformLocation(program, "gsize"), group_width, group_height);
 	glUniform1i(glGetUniformLocation(program, "glyphs"), 0);
 
 	FT_Done_Face(face);
@@ -396,7 +407,7 @@ int main() {
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		DrawUI(viewport, (void*)(intptr_t)rendered_image, inspector_data);
+		DrawUI(viewport, (void*)(intptr_t)output_image, inspector_data, ImVec2(output_width, output_height));
 
 		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

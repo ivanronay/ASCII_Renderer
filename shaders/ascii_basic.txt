@@ -14,21 +14,21 @@ void main(){
 in vec2 UV;
 out vec4 col;
 
-uniform vec2 size;
-//uniform vec2 gsize;
+uniform vec2 size; // output
+uniform vec2 gsize;
 uniform sampler2DArray glyphs;
 uniform sampler2D image;
 
 void main(){
 	ivec3 dims = textureSize(glyphs, 0);
-	vec2 gsize = vec2(dims.xy);
 
 	vec2 crds = UV * size;
 	vec2 group_UV = floor(crds / gsize) / (size / gsize);
 	vec2 local_UV = fract(crds / gsize);
 
 	float sample = texture(image, group_UV).r;
-	int glyphindex = int( sample * dims.z );
+	int glyphindex = min(int( sample * dims.z ),dims.z-1);
 	float v = texture(glyphs, vec3(local_UV, glyphindex)).r;
-	col = vec4(1.0,1.0,1.0,v);
+	//v = (local_UV.x + local_UV.y)/2;
+	col = vec4(v,v,v,1.0);
 }
