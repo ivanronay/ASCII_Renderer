@@ -187,8 +187,11 @@ void InspectorWidget(InspectorData& data, const char* label, ImVec2 widget_size,
 
 	// Handle inputs
 	if (ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY))
-		if (io.MouseWheel != 0.0f)
+		if (io.MouseWheel != 0.0f) {
 			data.Zoom = IM_CLAMP(data.Zoom * (1.0f + io.MouseWheel * 0.10f), data.ZoomMin, data.ZoomMax);
+			data.ViewOffset.x += (io.MousePos.x - inspector_min.x) * (io.MouseWheel * 0.10f) / data.Zoom;
+			data.ViewOffset.y += (io.MousePos.y - inspector_min.y) * (io.MouseWheel * 0.10f) / data.Zoom;
+		}
 	float zoom = data.Zoom; // (float)(int)ViewZoom;
 	if (ImGui::IsItemActive() && ImGui::IsMouseDragging(0))
 	{
@@ -361,7 +364,7 @@ int main() {
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	stbi_image_free(data);
 
-	unsigned int n_cells_x = 100;
+	unsigned int n_cells_x = 75;
 	float group_width = input_width / n_cells_x;
 	float group_height = group_width * ((float)text_height / text_width);
 	unsigned int n_cells_y = input_height / group_height;
