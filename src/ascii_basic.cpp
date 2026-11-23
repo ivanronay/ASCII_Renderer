@@ -208,11 +208,11 @@ void InspectorWidget(InspectorData& data, const char* label, ImVec2 widget_size,
 	draw_list->AddRect(ImVec2(inspector_min.x - 1.0f, inspector_min.y - 1.0f), ImVec2(inspector_max.x + 1.0f, inspector_max.y + 1.0f), IM_COL32(255, 0, 0, 255));
 	draw_list->PushClipRect(inspector_min, inspector_max, true);
 	draw_list->AddRectFilled(buffer_min, buffer_max, data.ImageBgColor);
-	if (platform_io.DrawCallback_SetSamplerNearest != NULL)
-		draw_list->AddCallback(platform_io.DrawCallback_SetSamplerNearest);
+	/*if (platform_io.DrawCallback_SetSamplerNearest != NULL)
+		draw_list->AddCallback(platform_io.DrawCallback_SetSamplerNearest);*/
 	draw_list->AddImage(buffer, buffer_min, buffer_max);
-	if (platform_io.DrawCallback_SetSamplerLinear != NULL)
-		draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear);
+	/*if (platform_io.DrawCallback_SetSamplerLinear != NULL)
+		draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear);*/
 
 	draw_list->PopClipRect();
 }
@@ -310,14 +310,6 @@ int main() {
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-	// ImGui setup
-	IMGUI_CHECKVERSION();
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO();
-
-	ImGui_ImplGlfw_InitForOpenGL(window, true);
-	ImGui_ImplOpenGL3_Init();
-
 	// font library setup
 	FT_Library ft;
 	if (FT_Init_FreeType(&ft))
@@ -338,9 +330,7 @@ int main() {
 	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
 	FT_Set_Transform(face, &matrix, nullptr);
 
-	unsigned int glyph_atlas;
-	unsigned int text_width;
-	unsigned int text_height;
+	unsigned int glyph_atlas, text_width, text_height;
 	if (!generate_glyph_atlas(glyph_atlas, face, glyphs,text_width, text_height)) {
 		return -1;
 	}
@@ -348,7 +338,7 @@ int main() {
 	// import image
 	stbi_set_flip_vertically_on_load(false);
 	int input_width, input_height, channels;
-	unsigned char* data = stbi_load("../assets/images/duck.jpg", &input_width, &input_height, &channels, 1);
+	unsigned char* data = stbi_load("../assets/images/rubiks.jpg", &input_width, &input_height, &channels, 1);
 	if(!data) {
 		std::cerr << "Failed to load image" << std::endl;
 		return -1;
@@ -364,8 +354,8 @@ int main() {
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	stbi_image_free(data);
 
-	unsigned int n_cells_x = 75;
-	float group_width = input_width / n_cells_x;
+	unsigned int n_cells_x = 125;
+	float group_width = (float)input_width / n_cells_x;
 	float group_height = group_width * ((float)text_height / text_width);
 	unsigned int n_cells_y = input_height / group_height;
 	unsigned int output_width = n_cells_x * text_width;
@@ -376,7 +366,7 @@ int main() {
 	glGenTextures(1, &output_image);
 	glBindTexture(GL_TEXTURE_2D, output_image);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, output_width, output_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	unsigned int fbo;
@@ -397,6 +387,29 @@ int main() {
 	FT_Done_Face(face);
 	FT_Done_FreeType(ft);
 
+	// Rendering
+	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+	glUseProgram(program);
+	glBindVertexArray(vao);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, input_image);
+	glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
+
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	glBindTexture(GL_TEXTURE_2D, output_image);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+	// ImGui setup
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+	ImGui_ImplGlfw_InitForOpenGL(window, true);
+	ImGui_ImplOpenGL3_Init();
+
+	ImGuiIO& io = ImGui::GetIO();
 	ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImFont* font = io.Fonts->AddFontFromFileTTF("../assets/fonts/cour.ttf");
 	ImGuiStyle& style = ImGui::GetStyle();
@@ -410,18 +423,6 @@ int main() {
 		ImGui::NewFrame();
 
 		DrawUI(viewport, (void*)(intptr_t)output_image, inspector_data, ImVec2(output_width, output_height));
-
-		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-		glUseProgram(program);
-		glBindVertexArray(vao);
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D, input_image);
-		glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
-
-		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
