@@ -41,22 +41,40 @@ namespace Palette
 	inline constexpr ImVec4 Red6 = ImVec4(0.900f, 0.340f, 0.380f, 1.0f); // strong accent
 }
 
-bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, const char* glyphs, unsigned int& text_width, unsigned int& text_height) {
+bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const unsigned int font_height_px, const char* glyphs, unsigned int& glyph_width, unsigned int& glyph_height) {
 
+	// font library setup
+	FT_Library ft;
+	if (FT_Init_FreeType(&ft))
+	{
+		std::cerr << "ERROR::FREETYPE: Could not init FreeType Library" << std::endl;
+		return false;
+	}
+
+	FT_Face face;
+	if (FT_New_Face(ft, "../assets/fonts/cour.ttf", 0, &face))
+	{
+		std::cerr << "ERROR::FREETYPE: Failed to load font" << std::endl;
+		return false;
+	}
+
+	FT_Set_Pixel_Sizes(face, 0, font_height_px);
+	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
+	FT_Set_Transform(face, &matrix, nullptr);
 	if (!FT_IS_FIXED_WIDTH(face)) {
 		std::cerr << "WARNING::FREETYPE: Font is not monospaced" << std::endl;
 	}
-	text_width = face->size->metrics.max_advance >> 6;
-	text_height = face->size->metrics.height >> 6;
+	glyph_width = face->size->metrics.max_advance >> 6;
+	glyph_height = face->size->metrics.height >> 6;
 	glGenTextures(1, &glyph_atlas);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, glyph_atlas);
-	std::vector<unsigned char> empty(text_width * text_height * strlen(glyphs), 0);
+	std::vector<unsigned char> empty(glyph_width * glyph_height * strlen(glyphs), 0);
 	glTexImage3D(GL_TEXTURE_2D_ARRAY,
 		0,
 		GL_RED,
-		text_width,
-		text_height,
+		glyph_width,
+		glyph_height,
 		strlen(glyphs),
 		0,
 		GL_RED,
@@ -71,8 +89,8 @@ bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, c
 			return false;
 		}
 		auto bitmap = face->glyph->bitmap;
-		int x_offset = (text_width - bitmap.width) / 2;
-		int y_offset = (text_height - bitmap.rows) / 2;
+		int x_offset = (glyph_width - bitmap.width) / 2;
+		int y_offset = (glyph_height - bitmap.rows) / 2;
 		glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
 			0,
 			x_offset,
@@ -94,6 +112,9 @@ bool inline generate_glyph_atlas(unsigned int& glyph_atlas,const FT_Face face, c
 
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+	FT_Done_Face(face);
+	FT_Done_FreeType(ft);
 	return true;
 }
 
@@ -192,7 +213,7 @@ void InspectorWidget(InspectorData& data, const char* label, ImVec2 widget_size,
 			data.ViewOffset.x += (io.MousePos.x - inspector_min.x) * (io.MouseWheel * 0.10f) / data.Zoom;
 			data.ViewOffset.y += (io.MousePos.y - inspector_min.y) * (io.MouseWheel * 0.10f) / data.Zoom;
 		}
-	float zoom = data.Zoom; // (float)(int)ViewZoom;
+	float zoom = data.Zoom;
 	if (ImGui::IsItemActive() && ImGui::IsMouseDragging(0))
 	{
 		data.ViewOffset.x -= io.MouseDelta.x / zoom;
@@ -293,9 +314,10 @@ void inline DrawUI(ImGuiViewport* viewport, ImTextureRef image, InspectorData& i
 int main() {
 
 	// useful variables
-	int window_width = 1500;
-	int window_height = 800;
-	int font_height_px = 18;
+	unsigned int window_width = 1500;
+	unsigned int window_height = 800;
+	unsigned int n_cells_x = 125; // output resolution
+	unsigned int font_height_px = 18;
 	const char* glyphs = " .,+:;oxS@#";
 
 	// window setup
@@ -310,28 +332,9 @@ int main() {
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-	// font library setup
-	FT_Library ft;
-	if (FT_Init_FreeType(&ft))
-	{
-		std::cerr << "ERROR::FREETYPE: Could not init FreeType Library" << std::endl;
-		return -1;
-	}
-
-	FT_Face face;
-	if (FT_New_Face(ft, "../assets/fonts/cour.ttf", 0, &face))
-	{
-		std::cerr << "ERROR::FREETYPE: Failed to load font" << std::endl;
-		return -1;
-	}
-
 	// generate glyph atlas
-	FT_Set_Pixel_Sizes(face, 0, font_height_px);
-	FT_Matrix matrix{ 0x10000L, 0, 0, -0x10000L };
-	FT_Set_Transform(face, &matrix, nullptr);
-
-	unsigned int glyph_atlas, text_width, text_height;
-	if (!generate_glyph_atlas(glyph_atlas, face, glyphs,text_width, text_height)) {
+	unsigned int glyph_atlas, glyph_width, glyph_height;
+	if (!generate_glyph_atlas(glyph_atlas, font_height_px, glyphs, glyph_width, glyph_height)) {
 		return -1;
 	}
 
@@ -350,16 +353,17 @@ int main() {
 	glBindTexture(GL_TEXTURE_2D, input_image);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, input_width, input_height, 0, GL_RED, GL_UNSIGNED_BYTE, data);
 
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	stbi_image_free(data);
 
-	unsigned int n_cells_x = 125;
 	float group_width = (float)input_width / n_cells_x;
-	float group_height = group_width * ((float)text_height / text_width);
+	float group_height = group_width * ((float)glyph_height / glyph_width);
 	unsigned int n_cells_y = input_height / group_height;
-	unsigned int output_width = n_cells_x * text_width;
-	unsigned int output_height = n_cells_y * text_height;
+	unsigned int output_width = n_cells_x * glyph_width;
+	unsigned int output_height = n_cells_y * glyph_height;
 	glViewport(0, 0, output_width, output_height);
 
 	unsigned int output_image;
@@ -383,9 +387,6 @@ int main() {
 	glUseProgram(program);
 	glUniform2i(glGetUniformLocation(program, "n_cells"), n_cells_x, n_cells_y);
 	glUniform1i(glGetUniformLocation(program, "glyphs"), 0);
-
-	FT_Done_Face(face);
-	FT_Done_FreeType(ft);
 
 	// Rendering
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -430,6 +431,13 @@ int main() {
 		glfwSwapBuffers(window);
 		glfwPollEvents();
 	}
+
+	glDeleteTextures(1, &input_image);
+	glDeleteTextures(1, &output_image);
+	glDeleteFramebuffers(1, &fbo);
+	glDeleteProgram(program);
+	glDeleteVertexArrays(1, &vao);
+
 
 	ImGui_ImplOpenGL3_Shutdown();
 	ImGui_ImplGlfw_Shutdown();
