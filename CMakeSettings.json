@@ -1,0 +1,22 @@
+﻿{
+  "configurations": [
+    {
+      "name": "LearnOpenGL",
+      "generator": "Visual Studio 17 2022 Win64",
+      "configurationType": "Debug;Release",
+      "inheritEnvironments": [ "msvc_x64_x64" ],
+      "buildRoot": "${projectDir}\\build",
+      "installRoot": "${projectDir}\\install",
+      "cmakeCommandArgs": "",
+      "buildCommandArgs": "",
+      "ctestCommandArgs": "",
+      "variables": [
+        {
+          "name": "CMAKE_TOOLCHAIN_FILE",
+          "value": "C:/vcpkg/scripts/buildsystems/vcpkg.cmake",
+          "type": "FILEPATH"
+        }
+      ]
+    }
+  ]
+}
